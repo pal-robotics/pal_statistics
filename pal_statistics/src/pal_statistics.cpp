@@ -29,8 +29,15 @@
 
 #include "pal_statistics/pal_statistics.hpp"
 
+#ifdef __linux__
+#include <pthread.h>
+#endif
+
+#include <chrono>
+#include <cstdlib>
 #include <memory>
 #include <string>
+#include <thread>
 #include <utility>
 
 #include "lock_free_queue.hpp"
@@ -339,13 +346,41 @@ bool StatisticsRegistry::updateMsg(
   }
 }
 
+namespace
+{
+double idlePollRate()
+{
+  constexpr double kDefaultRate = 10.0;
+  const char * env = std::getenv("PAL_STATISTICS_IDLE_POLL_RATE");
+  if (env == nullptr) {
+    return kDefaultRate;
+  }
+  char * end = nullptr;
+  const double rate = std::strtod(env, &end);
+  return (end != env && rate > 0.0) ? rate : kDefaultRate;
+}
+}  // namespace
+
 void StatisticsRegistry::publisherThreadCycle()
 {
+#ifdef __linux__
+  pthread_setname_np(pthread_self(), "pal-stats-pub");
+#endif
+  // 2 kHz keeps one sample per message for keep_last(1) subscribers but costs
+  // a few % of a small CPU per registry, so poll slowly while nobody listens;
+  // a wake drains the whole 100-sample buffer. No condition variable: notify
+  // would add a syscall to the RT loop calling publishAsync(). The rate sleep
+  // throws after shutdown, hence rclcpp::ok() in the inner loop.
   rclcpp::WallRate rate(2000);
+  const auto idle_period = std::chrono::duration<double>(1.0 / idlePollRate());
   while (rclcpp::ok() && !interrupt_thread_) {
     try {
-      while (!is_data_ready_ && !interrupt_thread_) {
-        rate.sleep();
+      while (!is_data_ready_ && !interrupt_thread_ && rclcpp::ok()) {
+        if (pub_->get_subscription_count() > 0 || pub_values_->get_subscription_count() > 0) {
+          rate.sleep();
+        } else {
+          std::this_thread::sleep_for(idle_period);
+        }
       }
 
       std::unique_lock<std::mutex> data_lock(data_mutex_);
