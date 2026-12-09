@@ -66,12 +66,14 @@ StatisticsRegistry::StatisticsRegistry(
     .reliable()
     .transient_local();  // latch
 
-  // "full" and "values" are constantly streamed, we still latch the last
-  // message but there are no guarantees that the subscriber will get it
+  // "full" and "values" are constantly streamed at the publishing rate, so they
+  // are not latched: a new subscriber gets the next sample within one period.
+  // Latched, they look like state to tools that go by the publisher's
+  // durability: a bag recorder then keeps a high-rate stream as latched data.
   const auto data_qos = rclcpp::SystemDefaultsQoS()
     .keep_last(1u)
     .best_effort()
-    .transient_local();  // latch
+    .durability_volatile();
 
   pub_ = rclcpp::create_publisher<pal_statistics_msgs::msg::Statistics>(
     parameters_interface, topics_interface, topic + "/full", data_qos);

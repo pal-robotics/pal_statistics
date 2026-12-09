@@ -163,7 +163,7 @@ class TestPalStatistics(unittest.TestCase):
     def test_publish(self):
         names_qos = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
                                reliability=QoSReliabilityPolicy.RELIABLE)
-        data_qos = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
+        data_qos = QoSProfile(depth=1, durability=QoSDurabilityPolicy.VOLATILE,
                               reliability=QoSReliabilityPolicy.BEST_EFFORT)
 
         self.sub = self.node.create_subscription(

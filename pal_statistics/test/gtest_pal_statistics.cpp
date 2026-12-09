@@ -60,7 +60,7 @@ static const auto kNamesQoS = rclcpp::SystemDefaultsQoS()
 static const auto kDataQoS = rclcpp::SystemDefaultsQoS()
   .keep_last(1u)
   .best_effort()
-  .transient_local();
+  .durability_volatile();
 
 namespace
 {

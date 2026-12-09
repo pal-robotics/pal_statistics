@@ -59,7 +59,7 @@ class StatisticsRegistry:
 
         names_qos = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
                                reliability=QoSReliabilityPolicy.RELIABLE)
-        data_qos = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
+        data_qos = QoSProfile(depth=1, durability=QoSDurabilityPolicy.VOLATILE,
                               reliability=QoSReliabilityPolicy.BEST_EFFORT)
 
         self.full_pub = self.node.create_publisher(
