@@ -30,6 +30,7 @@
 #ifndef PAL_STATISTICS__PAL_STATISTICS_HPP_
 #define PAL_STATISTICS__PAL_STATISTICS_HPP_
 
+#include <condition_variable>
 #include <memory>
 #include <mutex>
 #include <limits>
@@ -272,6 +273,7 @@ private:
   unsigned int publish_async_failures_;
   double last_async_pub_duration_;
   RegistrationsRAII internal_stats_raii_;
+  std::condition_variable data_cv_;
 
   template<typename NodeT>
   friend class ::PalStatisticsTestHelperClass;

@@ -29,6 +29,7 @@
 
 #include "pal_statistics/pal_statistics.hpp"
 
+#include <chrono>
 #include <memory>
 #include <string>
 #include <utility>
@@ -202,8 +203,9 @@ bool StatisticsRegistry::publishAsync()
       handlePendingDisables(data_lock);
 
       registration_list_->doUpdate();
+      is_data_ready_ = true;
     }
-    is_data_ready_ = true;
+    data_cv_.notify_one();
 
     last_async_pub_duration_ = rclcpp::Duration(std::chrono::steady_clock::now() - begin).seconds();
     return true;
@@ -315,7 +317,11 @@ bool StatisticsRegistry::disable(const IdType & id)
 void StatisticsRegistry::joinPublisherThread()
 {
   if (publisher_thread_ && publisher_thread_->joinable()) {
-    interrupt_thread_ = true;  // To let the thread exit nicely
+    {
+      std::lock_guard<std::mutex> data_lock(data_mutex_);
+      interrupt_thread_ = true;  // To let the thread exit nicely
+    }
+    data_cv_.notify_one();
     publisher_thread_->join();
     // after thread has been joined and exited here
     // restore interrupt_thread_ to previous value
@@ -341,14 +347,20 @@ bool StatisticsRegistry::updateMsg(
 
 void StatisticsRegistry::publisherThreadCycle()
 {
-  rclcpp::WallRate rate(2000);
   while (rclcpp::ok() && !interrupt_thread_) {
     try {
-      while (!is_data_ready_ && !interrupt_thread_) {
-        rate.sleep();
+      std::unique_lock<std::mutex> data_lock(data_mutex_);
+      data_cv_.wait_for(
+        data_lock, std::chrono::milliseconds(100),
+        [this]() { return is_data_ready_ || interrupt_thread_; });
+
+      if (interrupt_thread_) {
+        break;
       }
 
-      std::unique_lock<std::mutex> data_lock(data_mutex_);
+      if (!is_data_ready_) {
+        continue;
+      }
 
       while (registration_list_->hasPendingData()) {
         bool minor_changes = updateMsg(names_msg_, values_msg_, true);
