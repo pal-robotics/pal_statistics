@@ -352,7 +352,7 @@ void StatisticsRegistry::publisherThreadCycle()
       std::unique_lock<std::mutex> data_lock(data_mutex_);
       data_cv_.wait_for(
         data_lock, std::chrono::milliseconds(100),
-        [this]() { return is_data_ready_ || interrupt_thread_; });
+        [this]() {return is_data_ready_ || interrupt_thread_;});
 
       if (interrupt_thread_) {
         break;
