@@ -141,7 +141,7 @@ void RegistrationList::fillMsg(
   }
   names.header.stamp = last_values_buffer_.front().second;
   value.header = names.header;
-  names.names_version = ++names_version_;
+  names.names_version = names_version_;
   value.names_version = names.names_version;
 
   // Even though we're going to swap it later, we should have the same capacity
@@ -157,6 +157,7 @@ bool RegistrationList::smartFillMsg(
   pal_statistics_msgs::msg::StatisticsValues & values)
 {
   if (names.names.empty() || registrations_changed_) {
+    ++names_version_;
     fillMsg(names, values);
     registrations_changed_ = false;
     all_enabled_ = true;
