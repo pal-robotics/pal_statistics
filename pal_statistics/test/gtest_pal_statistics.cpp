@@ -251,6 +251,7 @@ public:
   void scopedBookkeepingTest();
   void bookkeepingDisabledByDefault();
   void splitMsgTest();
+  void createMsgBetweenPublishesTest();
   void callStartPublishThreadMultipleTimes();
   void startStopPublishThreadTest();
 
@@ -1385,6 +1386,38 @@ void PalStatisticsTestHelperClass<NodeT>::splitMsgTest()
 }
 
 template<typename NodeT>
+void PalStatisticsTestHelperClass<NodeT>::createMsgBetweenPublishesTest()
+{
+  const std::string statistics_topic = std::string(node_->get_name()) + "/" +
+    DEFAULT_STATISTICS_TOPIC;
+
+  REGISTER_VARIABLE(node_, statistics_topic, "var1", &var1_, NULL);
+  // Time for publisher to connect to subscriber
+  rclcpp::sleep_for(std::chrono::milliseconds(200));
+
+  resetMsgs();
+  PUBLISH_STATISTICS(node_, statistics_topic);
+  ASSERT_TRUE(waitForMsg());
+  const uint32_t names_version = last_names_msg_->names_version;
+
+  // This message is not published, so it must not affect the published version
+  getRegistry(node_, statistics_topic)->createMsg();
+
+  resetMsgs();
+  PUBLISH_STATISTICS(node_, statistics_topic);
+  ASSERT_TRUE(waitForMsg());
+  EXPECT_EQ(last_values_msg_->names_version, names_version);
+
+  REGISTER_VARIABLE(node_, statistics_topic, "var2", &var2_, NULL);
+  resetMsgs();
+  last_names_msg_.reset();  // wait for the new names
+  PUBLISH_STATISTICS(node_, statistics_topic);
+  ASSERT_TRUE(waitForMsg());
+  EXPECT_EQ(last_names_msg_->names_version, names_version + 1);
+  EXPECT_EQ(last_values_msg_->names_version, names_version + 1);
+}
+
+template<typename NodeT>
 void PalStatisticsTestHelperClass<NodeT>::callStartPublishThreadMultipleTimes()
 {
   const std::string statistics_topic = std::string(node_->get_name()) + "/" +
@@ -1472,6 +1505,12 @@ TEST_F(PalStatisticsTest, splitMsgTest)
 {
   node_test_->splitMsgTest();
   lifecycle_test_->splitMsgTest();
+}
+
+TEST_F(PalStatisticsTest, createMsgBetweenPublishesTest)
+{
+  node_test_->createMsgBetweenPublishesTest();
+  lifecycle_test_->createMsgBetweenPublishesTest();
 }
 
 TEST_F(PalStatisticsTest, callStartPublishThreadMultipleTimes)
